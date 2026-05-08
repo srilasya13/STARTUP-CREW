@@ -1,0 +1,91 @@
+# ═══════════════════════════════════════════════════════════════════
+# StartupOS — Production Dependencies
+# ═══════════════════════════════════════════════════════════════════
+
+# ── Core Framework ──────────────────────────────────────────────
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.0
+python-dotenv==1.0.1
+python-multipart==0.0.20
+httpx==0.28.1
+
+# ── AI / LLM Orchestration ──────────────────────────────────────
+langchain==0.3.14
+langchain-core==0.3.29
+langchain-openai==0.3.2
+langchain-anthropic==0.3.3
+langchain-community==0.3.14
+langgraph==0.2.65
+
+# ── RAG / Vector Store ──────────────────────────────────────────
+llama-index==0.12.2
+llama-index-core==0.12.2
+llama-index-embeddings-openai==0.3.1
+llama-index-llms-openai==0.3.14
+llama-index-embeddings-huggingface==0.4.0
+faiss-cpu==1.9.0
+sentence-transformers==3.3.1
+
+# ── LLM Providers ───────────────────────────────────────────────
+openai==1.59.6
+anthropic==0.42.0
+
+# ── OCR / Document Intelligence (Docling) ───────────────────────
+docling==2.17.0
+docling-core==2.13.0
+
+# ── ML / Reinforcement Learning ─────────────────────────────────
+numpy==2.2.1
+scipy==1.15.0
+
+# Optional (heavy — install separately for full RL):
+# torch==2.5.1
+# gymnasium==1.0.0
+# stable-baselines3==2.4.0
+
+# ── Database ────────────────────────────────────────────────────
+sqlalchemy==2.0.36
+alembic==1.14.0
+aiosqlite==0.20.0
+asyncpg==0.30.0          # PostgreSQL async driver
+
+# ── Auth ────────────────────────────────────────────────────────
+pyjwt==2.10.1
+passlib[bcrypt]==1.7.4
+python-jose[cryptography]==3.3.0
+
+# ── Knowledge Graph ─────────────────────────────────────────────
+neo4j==5.27.0
+
+# ── Caching ─────────────────────────────────────────────────────
+redis==5.2.1
+hiredis==3.1.0
+
+# ── Storage ─────────────────────────────────────────────────────
+boto3==1.35.95           # AWS S3
+aiofiles==24.1.0
+
+# ── API Documentation ────────────────────────────────────────────
+swagger-ui-bundle==1.1.0
+
+# ── Monitoring / Observability ───────────────────────────────────
+sentry-sdk[fastapi]==2.19.2
+prometheus-client==0.21.1
+opentelemetry-api==1.29.0
+opentelemetry-sdk==1.29.0
+opentelemetry-instrumentation-fastapi==0.50b0
+
+# ── Testing ─────────────────────────────────────────────────────
+pytest==8.3.4
+pytest-asyncio==0.25.0
+pytest-cov==6.0.0
+httpx==0.28.1            # FastAPI test client dependency
+
+# ── Utilities ───────────────────────────────────────────────────
+python-slugify==8.0.4
+orjson==3.10.12
+tenacity==9.0.0
+rich==13.9.4
+typer==0.15.1

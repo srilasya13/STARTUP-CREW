@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StartupOS — GenAI Multi-Agent Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --grad-start: #0f0c29; --grad-mid: #302b63; --grad-end: #24243e;
+      --accent: #6c63ff; --accent2: #00d4aa; --accent3: #ff6584;
+      --card-bg: rgba(255,255,255,0.04); --border: rgba(255,255,255,0.08);
+    }
+    * { box-sizing: border-box; }
+    body { font-family:'Inter',sans-serif; background:linear-gradient(135deg,var(--grad-start),var(--grad-mid),var(--grad-end)); min-height:100vh; color:#e2e8f0; }
+    .glass { background:var(--card-bg); backdrop-filter:blur(20px); border:1px solid var(--border); border-radius:16px; }
+    .glass-sm { background:rgba(255,255,255,0.03); backdrop-filter:blur(10px); border:1px solid var(--border); border-radius:12px; }
+    .gradient-text { background:linear-gradient(135deg,#6c63ff,#00d4aa); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+    .agent-badge { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:20px; font-size:12px; font-weight:600; }
+    .btn-primary { background:linear-gradient(135deg,#6c63ff,#524fd8); color:#fff; border:none; padding:12px 28px; border-radius:10px; font-weight:600; cursor:pointer; transition:all .2s; font-size:15px; }
+    .btn-primary:hover { transform:translateY(-2px); box-shadow:0 8px 25px rgba(108,99,255,0.4); }
+    .btn-primary:disabled { opacity:0.5; cursor:not-allowed; transform:none; }
+    .btn-secondary { background:rgba(255,255,255,0.06); color:#e2e8f0; border:1px solid var(--border); padding:10px 20px; border-radius:10px; font-weight:500; cursor:pointer; transition:all .2s; font-size:14px; }
+    .btn-secondary:hover { background:rgba(255,255,255,0.12); }
+    .input-field { background:rgba(255,255,255,0.06); border:1px solid var(--border); border-radius:10px; padding:12px 16px; color:#e2e8f0; width:100%; font-size:14px; transition:border-color .2s; outline:none; font-family:'Inter',sans-serif; }
+    .input-field:focus { border-color:#6c63ff; }
+    .input-field::placeholder { color:#64748b; }
+    .section-card { padding:24px; margin-bottom:16px; }
+    .agent-card { padding:20px; margin-bottom:12px; border-left:3px solid; }
+    .loader { display:inline-block; width:20px; height:20px; border:2px solid rgba(255,255,255,0.3); border-top-color:#6c63ff; border-radius:50%; animation:spin .8s linear infinite; }
+    .pulse { animation:pulse 2s cubic-bezier(.4,0,.6,1) infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.5; } }
+    @keyframes slideIn { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+    .slide-in { animation:slideIn .4s ease-out forwards; }
+    .tab { padding:10px 20px; border-radius:8px; cursor:pointer; font-weight:500; font-size:14px; transition:all .2s; color:#94a3b8; }
+    .tab.active { background:rgba(108,99,255,.2); color:#6c63ff; }
+    .tab:hover:not(.active) { color:#e2e8f0; background:rgba(255,255,255,.04); }
+    .metric-card { text-align:center; padding:20px 16px; }
+    .metric-value { font-size:28px; font-weight:800; }
+    .progress-bar { height:6px; background:rgba(255,255,255,.1); border-radius:3px; overflow:hidden; }
+    .progress-fill { height:100%; border-radius:3px; background:linear-gradient(90deg,#6c63ff,#00d4aa); transition:width 1s ease; }
+    .sidebar-link { display:flex; align-items:center; gap:12px; padding:10px 16px; border-radius:10px; cursor:pointer; transition:all .2s; color:#94a3b8; font-size:14px; font-weight:500; }
+    .sidebar-link:hover,.sidebar-link.active { background:rgba(108,99,255,.15); color:#e2e8f0; }
+    .tag { display:inline-block; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600; background:rgba(108,99,255,.2); color:#a78bfa; }
+    .risk-high { border-color:#f87171; }
+    .risk-med { border-color:#fbbf24; }
+    .risk-low { border-color:#34d399; }
+    pre { font-family:'JetBrains Mono',monospace; font-size:12px; }
+    ::-webkit-scrollbar { width:6px; } ::-webkit-scrollbar-track { background:transparent; } ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); border-radius:3px; }
+  </style>
+</head>
+<body>
+
+<!-- ── Top Nav ─────────────────────────────────────────────── -->
+<nav class="glass-sm fixed top-0 left-0 right-0 z-50 px-6 py-3 flex items-center justify-between" style="border-radius:0;border-left:none;border-right:none;border-top:none;">
+  <div class="flex items-center gap-3">
+    <div style="width:36px;height:36px;background:linear-gradient(135deg,#6c63ff,#00d4aa);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;">🚀</div>
+    <span class="font-bold text-lg gradient-text">StartupOS</span>
+    <span class="tag">v2.0 GenAI</span>
+  </div>
+  <div class="flex items-center gap-6 text-sm text-slate-400">
+    <a href="/docs" target="_blank" class="hover:text-white transition-colors flex items-center gap-1">📖 API Docs</a>
+    <a href="/redoc" target="_blank" class="hover:text-white transition-colors">ReDoc</a>
+    <span id="health-badge" class="agent-badge" style="background:rgba(52,211,153,.1);color:#34d399;border:1px solid rgba(52,211,153,.2);">● Live</span>
+  </div>
+</nav>
+
+<!-- ── Layout ──────────────────────────────────────────────── -->
+<div class="flex" style="padding-top:60px;min-height:100vh;">
+
+  <!-- Sidebar -->
+  <aside class="glass-sm w-56 fixed left-0 top-16 bottom-0 p-4 flex flex-col gap-1" style="border-radius:0;border-left:none;border-top:none;border-bottom:none;">
+    <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider px-2 mb-2 mt-1">Platform</div>
+    <div class="sidebar-link active" onclick="showTab('generate')">🏗️ Generate Blueprint</div>
+    <div class="sidebar-link" onclick="showTab('agents')">🤖 Query Agents</div>
+    <div class="sidebar-link" onclick="showTab('simulation')">📊 Simulation</div>
+    <div class="sidebar-link" onclick="showTab('rl')">🎮 RL Optimizer</div>
+    <div class="sidebar-link" onclick="showTab('rag')">🧠 Knowledge Base</div>
+    <div class="sidebar-link" onclick="showTab('legal')">⚖️ Legal Advisor</div>
+    <div class="sidebar-link" onclick="showTab('financial')">💰 Financial Model</div>
+    <div class="sidebar-link" onclick="showTab('api')">🔌 API Explorer</div>
+    <div class="flex-1"></div>
+    <div class="glass-sm p-3 text-xs text-slate-500">
+      <div class="font-semibold text-slate-400 mb-1">AI Stack</div>
+      <div>🔗 LangGraph DAG</div>
+      <div>📚 LlamaIndex RAG</div>
+      <div>🎮 PPO Optimizer</div>
+      <div>🐙 MCP Server</div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="ml-56 flex-1 p-6">
+
+    <!-- ── Generate Blueprint Tab ── -->
+    <div id="tab-generate" class="tab-content">
+      <div class="mb-6">
+        <h1 class="text-3xl font-bold gradient-text mb-2">Generate Startup Blueprint</h1>
+        <p class="text-slate-400">8 AI C-Suite agents analyze your idea in parallel via LangGraph</p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-6 mb-6">
+        <!-- Input Form -->
+        <div class="col-span-2 glass section-card">
+          <h2 class="font-semibold text-white mb-4 flex items-center gap-2">📝 Startup Idea</h2>
+          <textarea id="startup-idea" class="input-field mb-4" rows="4" placeholder="Describe your startup idea in detail... e.g. 'AI-powered legal document automation for SMBs that reduces contract review time by 90% using LLMs and OCR'"></textarea>
+          <div class="grid grid-cols-2 gap-4 mb-4">
+            <div>
+              <label class="text-sm text-slate-400 mb-2 block">Industry</label>
+              <select id="industry" class="input-field">
+                <option value="saas">SaaS</option><option value="fintech">Fintech</option>
+                <option value="healthtech">Healthtech</option><option value="edtech">EdTech</option>
+                <option value="legaltech">LegalTech</option><option value="hrtech">HRTech</option>
+                <option value="ai_ml">AI/ML</option><option value="ecommerce">E-Commerce</option>
+                <option value="cleantech">CleanTech</option><option value="martech">MarTech</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-sm text-slate-400 mb-2 block">Stage</label>
+              <select id="stage" class="input-field">
+                <option value="idea">💡 Idea</option><option value="mvp">🛠️ MVP</option>
+                <option value="seed">🌱 Seed</option><option value="series_a">🚀 Series A</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-sm text-slate-400 mb-2 block">Initial Budget (USD)</label>
+              <input type="number" id="budget" class="input-field" value="500000" />
+            </div>
+            <div>
+              <label class="text-sm text-slate-400 mb-2 block">Team Size</label>
+              <input type="number" id="team-size" class="input-field" value="5" />
+            </div>
+          </div>
+          <div class="flex items-center gap-4 mb-4">
+            <label class="flex items-center gap-2 cursor-pointer text-sm text-slate-300">
+              <input type="checkbox" id="include-sim" checked class="accent-purple-500" />
+              Include Monte Carlo Simulation
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-sm text-slate-300">
+              <input type="checkbox" id="include-rl" checked class="accent-purple-500" />
+              RL Strategy Optimization
+            </label>
+          </div>
+          <button id="generate-btn" class="btn-primary w-full" onclick="generateBlueprint()">
+            🚀 Generate Complete Blueprint
+          </button>
+        </div>
+
+        <!-- Agent Status Panel -->
+        <div class="glass section-card">
+          <h2 class="font-semibold text-white mb-4">🤖 Agent Pipeline</h2>
+          <div id="agent-status">
+            <div id="agents-list" class="space-y-2">
+              <div class="agent-status-item glass-sm p-3 flex items-center gap-3" data-agent="rag"><span class="text-lg">🧠</span><div><div class="text-sm font-medium">RAG Context</div><div class="text-xs text-slate-500">LlamaIndex + FAISS</div></div><span class="ml-auto text-xs text-slate-500" id="status-rag">idle</span></div>
+              <div class="agent-status-item glass-sm p-3 flex items-center gap-3" data-agent="ceo"><span class="text-lg">👔</span><div><div class="text-sm font-medium">CEO Agent</div><div class="text-xs text-slate-500">Vision & Strategy</div></div><span class="ml-auto text-xs text-slate-500" id="status-ceo">idle</span></div>
+              <div class="agent-status-item glass-sm p-3 flex items-center gap-3" data-agent="cfo"><span class="text-lg">💼</span><div><div class="text-sm font-medium">CFO Agent</div><div class="text-xs text-slate-500">Financials</div></div><span class="ml-auto text-xs text-slate-500" id="status-cfo">idle</span></div>
+              <div class="agent-status-item glass-sm p-3 flex items-center gap-3" data-agent="cmo"><span class="text-lg">📣</span><div><div class="text-sm font-medium">CMO Agent</div><div class="text-xs text-slate-500">GTM & Growth</div></div><span class="ml-auto text-xs text-slate-500" id="status-cmo">idle</span></div>
+              <div class="agent-status-item glass-sm p-3 flex items-center gap-3" data-agent="cto"><span class="text-lg">⚙️</span><div><div class="text-sm font-medium">CTO Agent</div><div class="text-xs text-slate-500">Tech Stack</div></div><span class="ml-auto text-xs text-slate-500" id="status-cto">idle</span></div>
+              <div class="agent-status-item glass-sm p-3 flex items-center gap-3" data-agent="coo"><span class="text-lg">📋</span><div><div class="text-sm font-medium">COO Agent</div><div class="text-xs text-slate-500">Operations</div></div><span class="ml-auto text-xs text-slate-500" id="status-coo">idle</span></div>
+              <div class="agent-status-item glass-sm p-3 flex items-center gap-3" data-agent="legal"><span class="text-lg">⚖️</span><div><div class="text-sm font-medium">Legal Advisor</div><div class="text-xs text-slate-500">Compliance & IP</div></div><span class="ml-auto text-xs text-slate-500" id="status-legal">idle</span></div>
+              <div class="agent-status-item glass-sm p-3 flex items-center gap-3" data-agent="hr"><span class="text-lg">👥</span><div><div class="text-sm font-medium">HR Agent</div><div class="text-xs text-slate-500">Talent & Culture</div></div><span class="ml-auto text-xs text-slate-500" id="status-hr">idle</span></div>
+              <div class="agent-status-item glass-sm p-3 flex items-center gap-3" data-agent="fa"><span class="text-lg">📈</span><div><div class="text-sm font-medium">Financial Analyst</div><div class="text-xs text-slate-500">DCF & Valuation</div></div><span class="ml-auto text-xs text-slate-500" id="status-fa">idle</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results Section -->
+      <div id="results-section" class="hidden">
+        <!-- Summary Strip -->
+        <div class="glass section-card mb-6 slide-in">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 id="startup-name-display" class="text-2xl font-bold text-white"></h2>
+              <p id="exec-summary-display" class="text-slate-400 text-sm mt-1 max-w-2xl"></p>
+            </div>
+            <div class="flex gap-3">
+              <button class="btn-secondary" onclick="exportJSON()">📥 Export JSON</button>
+              <button class="btn-secondary" onclick="copyMarkdown()">📋 Copy Markdown</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-4 gap-4">
+            <div class="glass-sm metric-card"><div class="text-2xl mb-1">⏱️</div><div class="metric-value gradient-text" id="metric-time">-</div><div class="text-xs text-slate-400 mt-1">Processing Time</div></div>
+            <div class="glass-sm metric-card"><div class="text-2xl mb-1">🤖</div><div class="metric-value gradient-text" id="metric-agents">8</div><div class="text-xs text-slate-400 mt-1">Agents Completed</div></div>
+            <div class="glass-sm metric-card"><div class="text-2xl mb-1">📊</div><div class="metric-value gradient-text" id="metric-success">-</div><div class="text-xs text-slate-400 mt-1">Success Probability</div></div>
+            <div class="glass-sm metric-card"><div class="text-2xl mb-1">🎮</div><div class="metric-value gradient-text" id="metric-rl">-</div><div class="text-xs text-slate-400 mt-1">RL Strategy Score</div></div>
+          </div>
+        </div>
+
+        <!-- Agent Output Tabs -->
+        <div class="glass section-card slide-in" style="animation-delay:.1s">
+          <div class="flex gap-2 mb-6 overflow-x-auto pb-2" id="agent-tabs">
+            <button class="tab active" onclick="showAgentTab('ceo')">👔 CEO</button>
+            <button class="tab" onclick="showAgentTab('cfo')">💼 CFO</button>
+            <button class="tab" onclick="showAgentTab('cmo')">📣 CMO</button>
+            <button class="tab" onclick="showAgentTab('cto')">⚙️ CTO</button>
+            <button class="tab" onclick="showAgentTab('coo')">📋 COO</button>
+            <button class="tab" onclick="showAgentTab('legal')">⚖️ Legal</button>
+            <button class="tab" onclick="showAgentTab('hr')">👥 HR</button>
+            <button class="tab" onclick="showAgentTab('financial_analyst')">📈 Finance</button>
+            <button class="tab" onclick="showAgentTab('simulation')">🎲 Simulation</button>
+            <button class="tab" onclick="showAgentTab('rl')">🎮 RL</button>
+          </div>
+          <div id="agent-content" class="text-sm"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Agents Tab ── -->
+    <div id="tab-agents" class="tab-content hidden">
+      <h1 class="text-3xl font-bold gradient-text mb-2">Query AI Agents</h1>
+      <p class="text-slate-400 mb-6">Ask any C-Suite agent a specific question</p>
+      <div class="glass section-card max-w-2xl">
+        <select id="agent-select" class="input-field mb-4">
+          <option value="ceo">👔 CEO — Vision & Strategy</option>
+          <option value="cfo">💼 CFO — Financial Modeling</option>
+          <option value="cmo">📣 CMO — GTM & Growth</option>
+          <option value="cto">⚙️ CTO — Tech Architecture</option>
+          <option value="coo">📋 COO — Operations</option>
+          <option value="legal">⚖️ Legal Advisor</option>
+          <option value="hr">👥 HR & People</option>
+          <option value="financial_analyst">📈 Financial Analyst</option>
+        </select>
+        <textarea id="agent-query" class="input-field mb-4" rows="3" placeholder="Ask your question... e.g. 'What should be our pricing strategy for enterprise clients?'"></textarea>
+        <button class="btn-primary" onclick="queryAgent()">🔍 Ask Agent</button>
+        <div id="agent-response" class="mt-4 glass-sm p-4 hidden text-sm text-slate-300 leading-relaxed whitespace-pre-wrap"></div>
+      </div>
+    </div>
+
+    <!-- ── Simulation Tab ── -->
+    <div id="tab-simulation" class="tab-content hidden">
+      <h1 class="text-3xl font-bold gradient-text mb-2">Monte Carlo Simulation</h1>
+      <p class="text-slate-400 mb-6">Probabilistic startup outcome forecasting with 1,000+ paths</p>
+      <div class="grid grid-cols-2 gap-6">
+        <div class="glass section-card">
+          <h2 class="font-semibold text-white mb-4">Parameters</h2>
+          <div class="space-y-3">
+            <div><label class="text-xs text-slate-400">Initial Investment (USD)</label><input type="number" id="sim-investment" class="input-field mt-1" value="500000" /></div>
+            <div><label class="text-xs text-slate-400">Monthly Burn Rate (USD)</label><input type="number" id="sim-burn" class="input-field mt-1" value="50000" /></div>
+            <div><label class="text-xs text-slate-400">MoM Growth Rate</label><input type="number" id="sim-growth" class="input-field mt-1" value="0.15" step="0.01" /></div>
+            <div><label class="text-xs text-slate-400">Monthly Churn Rate</label><input type="number" id="sim-churn" class="input-field mt-1" value="0.05" step="0.01" /></div>
+            <div><label class="text-xs text-slate-400">CAC (USD)</label><input type="number" id="sim-cac" class="input-field mt-1" value="500" /></div>
+            <div><label class="text-xs text-slate-400">ARPU (USD/month)</label><input type="number" id="sim-arpu" class="input-field mt-1" value="100" /></div>
+            <div><label class="text-xs text-slate-400">Simulations</label><select id="sim-n" class="input-field mt-1"><option value="200">200 (fast)</option><option value="500" selected>500 (standard)</option><option value="1000">1,000 (accurate)</option></select></div>
+          </div>
+          <button class="btn-primary w-full mt-4" onclick="runSimulation()">🎲 Run Simulation</button>
+        </div>
+        <div class="glass section-card">
+          <h2 class="font-semibold text-white mb-4" id="sim-results-title">Results</h2>
+          <div id="sim-results" class="text-slate-400 text-sm">Run simulation to see results...</div>
+          <canvas id="sim-chart" class="mt-4 hidden"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── RL Optimizer Tab ── -->
+    <div id="tab-rl" class="tab-content hidden">
+      <h1 class="text-3xl font-bold gradient-text mb-2">RL Strategy Optimizer</h1>
+      <p class="text-slate-400 mb-6">PPO-based reinforcement learning finds optimal resource allocation</p>
+      <div class="grid grid-cols-2 gap-6">
+        <div class="glass section-card">
+          <h2 class="font-semibold text-white mb-4">Configuration</h2>
+          <div class="space-y-3">
+            <div><label class="text-xs text-slate-400">Optimization Objective</label>
+              <select id="rl-objective" class="input-field mt-1">
+                <option value="maximize_revenue">💰 Maximize Revenue</option>
+                <option value="minimize_burn">🔥 Minimize Burn</option>
+                <option value="maximize_growth">📈 Maximize Growth</option>
+              </select>
+            </div>
+            <div><label class="text-xs text-slate-400">Episodes</label><select id="rl-episodes" class="input-field mt-1"><option value="50">50 (quick)</option><option value="100" selected>100 (standard)</option><option value="200">200 (thorough)</option></select></div>
+            <div><label class="text-xs text-slate-400">Initial MRR (USD)</label><input type="number" id="rl-mrr" class="input-field mt-1" value="5000" /></div>
+            <div><label class="text-xs text-slate-400">Monthly Burn (USD)</label><input type="number" id="rl-burn" class="input-field mt-1" value="50000" /></div>
+          </div>
+          <button class="btn-primary w-full mt-4" onclick="runRL()">🎮 Run Optimizer</button>
+        </div>
+        <div class="glass section-card">
+          <h2 class="font-semibold text-white mb-4">Optimization Results</h2>
+          <div id="rl-results" class="text-slate-400 text-sm">Run optimizer to see results...</div>
+          <canvas id="rl-chart" class="mt-4 hidden" height="160"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── RAG Tab ── -->
+    <div id="tab-rag" class="tab-content hidden">
+      <h1 class="text-3xl font-bold gradient-text mb-2">Knowledge Base (RAG)</h1>
+      <p class="text-slate-400 mb-6">Semantic search over startup knowledge using LlamaIndex + FAISS</p>
+      <div class="glass section-card max-w-2xl mb-4">
+        <div class="flex gap-2">
+          <input id="rag-query" class="input-field flex-1" placeholder="Ask anything about startups, VC, legal, GTM, finance..." />
+          <button class="btn-primary" onclick="queryRAG()">🔍 Search</button>
+        </div>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <span class="tag cursor-pointer" onclick="setRAGQuery('SaaS unit economics metrics')">SaaS metrics</span>
+          <span class="tag cursor-pointer" onclick="setRAGQuery('How to raise seed funding')">Fundraising</span>
+          <span class="tag cursor-pointer" onclick="setRAGQuery('Product-market fit signals')">PMF</span>
+          <span class="tag cursor-pointer" onclick="setRAGQuery('Legal incorporation Delaware')">Legal setup</span>
+          <span class="tag cursor-pointer" onclick="setRAGQuery('Go-to-market PLG strategy')">GTM</span>
+        </div>
+      </div>
+      <div id="rag-results" class="space-y-3"></div>
+    </div>
+
+    <!-- ── Other Tabs (Legal, Financial, API) ── -->
+    <div id="tab-legal" class="tab-content hidden">
+      <h1 class="text-3xl font-bold gradient-text mb-2">Legal Advisor</h1>
+      <p class="text-slate-400 mb-6">AI-powered legal analysis for your startup</p>
+      <div class="glass section-card max-w-2xl">
+        <textarea id="legal-idea" class="input-field mb-3" rows="3" placeholder="Describe your startup..."></textarea>
+        <select id="legal-industry" class="input-field mb-3">
+          <option value="saas">SaaS</option><option value="fintech">Fintech</option>
+          <option value="healthtech">Healthtech</option><option value="legaltech">LegalTech</option>
+        </select>
+        <button class="btn-primary" onclick="runLegal()">⚖️ Analyze Legal Requirements</button>
+        <div id="legal-results" class="mt-4 hidden"></div>
+      </div>
+    </div>
+
+    <div id="tab-financial" class="tab-content hidden">
+      <h1 class="text-3xl font-bold gradient-text mb-2">Financial Intelligence</h1>
+      <p class="text-slate-400 mb-6">DCF valuation, unit economics, and 3-year projections</p>
+      <div class="glass section-card max-w-2xl">
+        <input id="fin-idea" class="input-field mb-3" placeholder="Startup idea..." />
+        <select id="fin-industry" class="input-field mb-3"><option value="saas">SaaS</option><option value="fintech">Fintech</option><option value="ai_ml">AI/ML</option></select>
+        <input type="number" id="fin-budget" class="input-field mb-3" value="500000" placeholder="Initial budget (USD)" />
+        <button class="btn-primary" onclick="runFinancial()">💰 Generate Financial Model</button>
+        <div id="fin-results" class="mt-4 hidden"></div>
+      </div>
+    </div>
+
+    <div id="tab-api" class="tab-content hidden">
+      <h1 class="text-3xl font-bold gradient-text mb-2">API Explorer</h1>
+      <p class="text-slate-400 mb-6">Test the StartupOS REST API directly</p>
+      <div class="glass section-card">
+        <div class="grid grid-cols-2 gap-6">
+          <div>
+            <h3 class="font-semibold text-white mb-3">Quick Endpoints</h3>
+            <div class="space-y-2">
+              <button class="btn-secondary w-full text-left" onclick="testEndpoint('GET','/health')">GET /health</button>
+              <button class="btn-secondary w-full text-left" onclick="testEndpoint('GET','/api/v1/agents/list')">GET /api/v1/agents/list</button>
+              <button class="btn-secondary w-full text-left" onclick="testEndpoint('GET','/api/v1/knowledge/documents')">GET /api/v1/knowledge/documents</button>
+              <button class="btn-secondary w-full text-left" onclick="testEndpoint('GET','/api/v1/simulation/scenarios')">GET /api/v1/simulation/scenarios</button>
+              <button class="btn-secondary w-full text-left" onclick="testEndpoint('GET','/api/v1/rl/objectives')">GET /api/v1/rl/objectives</button>
+            </div>
+            <a href="/docs" target="_blank" class="btn-primary mt-4 block text-center">📖 Open Full Swagger UI</a>
+          </div>
+          <div>
+            <h3 class="font-semibold text-white mb-3">Response</h3>
+            <pre id="api-response" class="glass-sm p-4 text-slate-300 text-xs overflow-auto" style="max-height:400px;">Click an endpoint to test...</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+const API = '';
+let blueprintData = null;
+let simChart = null;
+let rlChart = null;
+
+// ── Navigation ─────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+  document.querySelectorAll('.sidebar-link').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.remove('hidden');
+  event.currentTarget.classList.add('active');
+}
+
+// ── Blueprint Generator ─────────────────────────────────────────
+async function generateBlueprint() {
+  const idea = document.getElementById('startup-idea').value.trim();
+  if (!idea || idea.length < 10) { alert('Please describe your startup idea (min 10 chars)'); return; }
+  const btn = document.getElementById('generate-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="loader"></span> Orchestrating agents...';
+  document.getElementById('results-section').classList.add('hidden');
+
+  // Animate agents
+  const agents = ['rag','ceo','cfo','cmo','cto','coo','legal','hr','fa'];
+  let i = 0;
+  const timer = setInterval(() => {
+    if (i < agents.length) {
+      const el = document.getElementById('status-'+agents[i]);
+      if (el) el.innerHTML = '<span style="color:#6c63ff">⟳ running</span>';
+      i++;
+    } else clearInterval(timer);
+  }, 300);
+
+  try {
+    const res = await fetch(API+'/api/v1/blueprint/generate', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        idea, industry: document.getElementById('industry').value,
+        stage: document.getElementById('stage').value,
+        budget: +document.getElementById('budget').value,
+        team_size: +document.getElementById('team-size').value,
+        include_simulation: document.getElementById('include-sim').checked,
+      })
+    });
+    const data = await res.json();
+    blueprintData = data;
+    clearInterval(timer);
+    agents.forEach(a => { const el = document.getElementById('status-'+a); if(el) el.innerHTML = '<span style="color:#34d399">✓ done</span>'; });
+    renderBlueprint(data);
+  } catch(e) {
+    clearInterval(timer);
+    alert('Error: '+e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '🚀 Generate Complete Blueprint';
+  }
+}
+
+function renderBlueprint(data) {
+  document.getElementById('results-section').classList.remove('hidden');
+  document.getElementById('startup-name-display').textContent = '🚀 ' + (data.startup_name || 'Your Startup');
+  document.getElementById('exec-summary-display').textContent = data.executive_summary || '';
+  document.getElementById('metric-time').textContent = (data.processing_time_seconds || 0).toFixed(2)+'s';
+  document.getElementById('metric-agents').textContent = Object.keys(data.agents||{}).length;
+  const sim = data.simulation_summary;
+  document.getElementById('metric-success').textContent = sim ? Math.round(sim.success_probability*100)+'%' : 'N/A';
+  const rl = data.rl_optimization;
+  document.getElementById('metric-rl').textContent = rl ? (rl.strategy_score*100).toFixed(0)+'/100' : 'N/A';
+  showAgentTab('ceo');
+  document.getElementById('results-section').scrollIntoView({behavior:'smooth'});
+}
+
+function showAgentTab(role) {
+  document.querySelectorAll('#agent-tabs .tab').forEach(t => t.classList.remove('active'));
+  event && event.currentTarget && event.currentTarget.classList.add('active');
+  const container = document.getElementById('agent-content');
+  if (!blueprintData) return;
+
+  if (role === 'simulation') {
+    const sim = blueprintData.simulation_summary || {};
+    container.innerHTML = renderSection('🎲 Monte Carlo Simulation', [
+      renderKV('Success Probability', sim.success_probability ? Math.round(sim.success_probability*100)+'%' : 'N/A'),
+      renderKV('Median Runway', sim.median_runway_months ? sim.median_runway_months+' months' : 'N/A'),
+      renderKV('ARR at Exit', sim.arr_at_exit ? '$'+Number(sim.arr_at_exit).toLocaleString() : 'N/A'),
+      renderList('Risk Factors', sim.risk_factors || ['Run full simulation for details']),
+    ]);
+    return;
+  }
+  if (role === 'rl') {
+    const rl = blueprintData.rl_optimization || {};
+    container.innerHTML = renderSection('🎮 RL Strategy Optimizer', [
+      renderKV('Strategy Score', rl.strategy_score ? (rl.strategy_score*100).toFixed(0)+'/100' : 'N/A'),
+      renderKV('Convergence Episode', rl.convergence_episode || 'N/A'),
+      rl.recommended_actions ? '<div class="font-semibold text-white mb-2">Recommended Actions</div>'+rl.recommended_actions.map(a=>`<div class="glass-sm p-3 mb-2"><span class="tag mr-2">${a.priority}</span>${a.action.replace(/_/g,' ')} — ${a.frequency}</div>`).join('') : '',
+      rl.strategy_explanation ? `<div class="glass-sm p-3 mt-3 text-slate-300">${rl.strategy_explanation}</div>` : '',
+    ]);
+    return;
+  }
+
+  const agent = (blueprintData.agents || {})[role];
+  if (!agent) { container.innerHTML = '<div class="text-slate-400">No data for this agent.</div>'; return; }
+  const content = agent.content || {};
+  const roleLabels = {ceo:'👔 CEO — Vision & Strategy',cfo:'💼 CFO — Financial Blueprint',cmo:'📣 CMO — Go-To-Market',cto:'⚙️ CTO — Technical Architecture',coo:'📋 COO — Operations',legal:'⚖️ Legal Advisor',hr:'👥 HR & People Strategy',financial_analyst:'📈 Financial Analysis'};
+  container.innerHTML = `
+    <div class="flex items-center gap-3 mb-4">
+      <h3 class="text-lg font-semibold text-white">${roleLabels[role]||role}</h3>
+      <span class="tag">Confidence: ${Math.round((agent.confidence_score||0)*100)}%</span>
+    </div>
+    <pre class="glass-sm p-4 text-slate-300 text-xs overflow-auto rounded-xl" style="white-space:pre-wrap;max-height:500px;">${JSON.stringify(content,null,2)}</pre>
+  `;
+}
+
+function renderSection(title, parts) {
+  return `<h3 class="text-lg font-semibold text-white mb-4">${title}</h3>${parts.filter(Boolean).join('')}`;
+}
+function renderKV(k,v) { return `<div class="glass-sm p-3 mb-2 flex justify-between"><span class="text-slate-400">${k}</span><span class="font-semibold text-white">${v}</span></div>`; }
+function renderList(title,items) { return `<div class="font-semibold text-white mt-3 mb-2">${title}</div>${items.map(i=>`<div class="glass-sm p-2 mb-1 text-slate-300 text-sm">• ${i}</div>`).join('')}`; }
+
+// ── Agent Query ─────────────────────────────────────────────────
+async function queryAgent() {
+  const agent = document.getElementById('agent-select').value;
+  const query = document.getElementById('agent-query').value.trim();
+  if (!query) return;
+  const box = document.getElementById('agent-response');
+  box.classList.remove('hidden');
+  box.textContent = '⟳ Thinking...';
+  try {
+    const res = await fetch(API+'/api/v1/agents/query', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent,query})});
+    const data = await res.json();
+    box.textContent = data.response || JSON.stringify(data,null,2);
+  } catch(e) { box.textContent = 'Error: '+e.message; }
+}
+
+// ── Simulation ──────────────────────────────────────────────────
+async function runSimulation() {
+  const box = document.getElementById('sim-results');
+  box.innerHTML = '<span class="loader"></span> Running simulation...';
+  try {
+    const res = await fetch(API+'/api/v1/simulation/monte-carlo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      startup_idea:'Startup',industry:'saas',
+      initial_investment:+document.getElementById('sim-investment').value,
+      monthly_burn_rate:+document.getElementById('sim-burn').value,
+      expected_mrr_growth_rate:+document.getElementById('sim-growth').value,
+      churn_rate:+document.getElementById('sim-churn').value,
+      customer_acquisition_cost:+document.getElementById('sim-cac').value,
+      average_revenue_per_user:+document.getElementById('sim-arpu').value,
+      num_simulations:+document.getElementById('sim-n').value,
+    })});
+    const d = await res.json();
+    box.innerHTML = [
+      renderKV('Success Probability', Math.round(d.success_probability*100)+'%'),
+      renderKV('Median Runway', d.median_runway_months+' months'),
+      renderKV('P10 Runway', d.p10_runway_months+' months'),
+      renderKV('P90 Runway', d.p90_runway_months+' months'),
+      renderKV('ARR at Exit (median)', '$'+Number(d.arr_at_exit||0).toLocaleString()),
+      renderKV('Expected Valuation', '$'+Number(d.expected_valuation_usd||0).toLocaleString()),
+      renderList('Risk Factors', d.risk_factors||[]),
+      renderList('Recommendations', d.recommendations||[]),
+    ].join('');
+  } catch(e) { box.textContent = 'Error: '+e.message; }
+}
+
+// ── RL Optimizer ────────────────────────────────────────────────
+async function runRL() {
+  const box = document.getElementById('rl-results');
+  box.innerHTML = '<span class="loader"></span> Training policy...';
+  try {
+    const res = await fetch(API+'/api/v1/rl/optimize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      startup_context:{mrr:+document.getElementById('rl-mrr').value,burn_rate:+document.getElementById('rl-burn').value},
+      objective:document.getElementById('rl-objective').value,
+      num_episodes:+document.getElementById('rl-episodes').value,
+    })});
+    const d = await res.json();
+    box.innerHTML = [
+      renderKV('Strategy Score', (d.strategy_score*100).toFixed(0)+'/100'),
+      renderKV('Convergence Episode', d.convergence_episode),
+      d.recommended_actions?renderList('Recommended Actions',d.recommended_actions.map(a=>`${a.action.replace(/_/g,' ')} [${a.priority}]`)):'',
+      `<div class="text-xs text-slate-400 mt-3 glass-sm p-3">${d.strategy_explanation||''}</div>`,
+    ].join('');
+
+    // Chart
+    if (d.reward_curve?.length) {
+      document.getElementById('rl-chart').classList.remove('hidden');
+      if(rlChart) rlChart.destroy();
+      rlChart = new Chart(document.getElementById('rl-chart'),{type:'line',data:{labels:d.reward_curve.map((_,i)=>i+1),datasets:[{label:'Reward',data:d.reward_curve,borderColor:'#6c63ff',backgroundColor:'rgba(108,99,255,.1)',fill:true,tension:.4,pointRadius:0}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{display:false},y:{grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'#64748b'}}}}});
+    }
+  } catch(e) { box.textContent = 'Error: '+e.message; }
+}
+
+// ── RAG ─────────────────────────────────────────────────────────
+function setRAGQuery(q) { document.getElementById('rag-query').value = q; queryRAG(); }
+async function queryRAG() {
+  const query = document.getElementById('rag-query').value.trim();
+  if (!query) return;
+  const box = document.getElementById('rag-results');
+  box.innerHTML = '<div class="glass-sm p-4 text-slate-400">⟳ Searching knowledge base...</div>';
+  try {
+    const res = await fetch(API+'/api/v1/knowledge/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,top_k:5})});
+    const d = await res.json();
+    box.innerHTML = `
+      <div class="glass section-card mb-3"><div class="text-xs text-slate-500 mb-2">Engine: ${d.engine||'keyword'} · Confidence: ${Math.round((d.confidence||0)*100)}% · ${d.processing_time_ms||0}ms</div><div class="text-slate-300 leading-relaxed">${(d.answer||'').replace(/\*\*(.+?)\*\*/g,'<strong class="text-white">$1</strong>').replace(/\n/g,'<br>')}</div></div>
+      ${(d.sources||[]).map(s=>`<div class="glass-sm p-3 mb-2"><div class="font-medium text-sm text-white">${s.title||'Source'}</div><div class="text-xs text-slate-400 mt-1">${s.excerpt||''}</div></div>`).join('')}
+    `;
+  } catch(e) { box.innerHTML = '<div class="glass-sm p-4 text-red-400">Error: '+e.message+'</div>'; }
+}
+
+// ── Legal ───────────────────────────────────────────────────────
+async function runLegal() {
+  const box = document.getElementById('legal-results');
+  box.classList.remove('hidden');
+  box.innerHTML = '<span class="loader"></span> Analyzing...';
+  try {
+    const res = await fetch(API+'/api/v1/legal/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({startup_idea:document.getElementById('legal-idea').value,industry:document.getElementById('legal-industry').value,jurisdiction:'US'})});
+    const d = await res.json();
+    const c = d.content||{};
+    box.innerHTML = `<pre class="glass-sm p-4 text-slate-300 text-xs overflow-auto rounded-xl" style="white-space:pre-wrap;">${JSON.stringify(c,null,2)}</pre>`;
+  } catch(e) { box.innerHTML = '<div class="text-red-400">Error: '+e.message+'</div>'; }
+}
+
+// ── Financial ───────────────────────────────────────────────────
+async function runFinancial() {
+  const box = document.getElementById('fin-results');
+  box.classList.remove('hidden');
+  box.innerHTML = '<span class="loader"></span> Building model...';
+  try {
+    const res = await fetch(API+'/api/v1/financial/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({startup_idea:document.getElementById('fin-idea').value||'AI startup',industry:document.getElementById('fin-industry').value,initial_budget:+document.getElementById('fin-budget').value})});
+    const d = await res.json();
+    box.innerHTML = `<pre class="glass-sm p-4 text-slate-300 text-xs overflow-auto rounded-xl" style="white-space:pre-wrap;">${JSON.stringify(d.content||d,null,2)}</pre>`;
+  } catch(e) { box.innerHTML = '<div class="text-red-400">Error: '+e.message+'</div>'; }
+}
+
+// ── API Explorer ────────────────────────────────────────────────
+async function testEndpoint(method, path) {
+  const box = document.getElementById('api-response');
+  box.textContent = 'Loading...';
+  try {
+    const res = await fetch(API+path, {method});
+    const data = await res.json();
+    box.textContent = JSON.stringify(data, null, 2);
+  } catch(e) { box.textContent = 'Error: '+e.message; }
+}
+
+// ── Utilities ───────────────────────────────────────────────────
+function exportJSON() {
+  if (!blueprintData) return;
+  const blob = new Blob([JSON.stringify(blueprintData,null,2)],{type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `startup-blueprint-${blueprintData.startup_id?.slice(0,8)||'export'}.json`;
+  a.click();
+}
+function copyMarkdown() {
+  if (!blueprintData) return;
+  const md = `# ${blueprintData.startup_name} — Startup Blueprint\n\n${blueprintData.executive_summary}\n\nGenerated by StartupOS v2.0`;
+  navigator.clipboard.writeText(md).then(()=>alert('Copied to clipboard!'));
+}
+
+// ── Health Check ────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const res = await fetch(API+'/health');
+    const d = await res.json();
+    const badge = document.getElementById('health-badge');
+    if (d.status === 'healthy') {
+      if (d.mock_llm_active) {
+        badge.innerHTML = '● Live <span class="text-xs ml-1">(Mock LLM)</span>';
+        badge.style.color = '#fbbf24';
+        badge.style.borderColor = 'rgba(251, 191, 36, 0.2)';
+        badge.style.backgroundColor = 'rgba(251, 191, 36, 0.1)';
+        badge.title = 'Warning: No OPENAI_API_KEY found. Agents using MockLLM.';
+      } else {
+        badge.textContent = '● Live';
+        badge.style.color = '#34d399';
+        badge.style.borderColor = 'rgba(52, 211, 153, 0.2)';
+        badge.style.backgroundColor = 'rgba(52, 211, 153, 0.1)';
+        badge.title = 'System healthy';
+      }
+    }
+    else {
+      badge.textContent = '● Degraded';
+      badge.style.color = '#f87171';
+    }
+  } catch(e) {
+    const badge = document.getElementById('health-badge');
+    badge.innerHTML = '● Offline (Run <code>docker compose up</code>)';
+    badge.style.color = '#f87171';
+    badge.style.borderColor = 'rgba(248, 113, 113, 0.2)';
+    badge.style.backgroundColor = 'rgba(248, 113, 113, 0.1)';
+    badge.title = 'Cannot connect to API. Is the backend running?';
+  }
+}
+checkHealth();
+setInterval(checkHealth, 30000);
+</script>
+</body>
+</html>
